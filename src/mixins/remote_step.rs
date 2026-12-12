@@ -4,7 +4,7 @@ fn footstep_layers_remote_step(game: &mut Game<'_>, sound: &LevelSound<'_>, seed
     if layers[0].is_none() {
         return;
     }
-    if m::load_pack(&game.instance_dir()).is_err() {
+    if !m::pack_loaded() {
         return;
     }
     let entity = if let Some(id) = sound.emitter {

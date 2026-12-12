@@ -3,7 +3,7 @@ fn footstep_layers_local_step(game: &mut Game<'_>, volume: f32, pitch: f32) {
     let (Some(state), Some(player)) = (m::take_local_state(), game.player.as_ref()) else {
         return;
     };
-    if m::load_pack(&game.instance_dir()).is_err() {
+    if !m::pack_loaded() {
         return;
     }
     let at = [player.position.x, player.position.y, player.position.z];
@@ -11,6 +11,6 @@ fn footstep_layers_local_step(game: &mut Game<'_>, volume: f32, pitch: f32) {
     let block = &game.res.facts().get(state).name;
     for layer in m::local_layers(block, game.world.weather.raining) {
         game.audio
-            .play(&layer.event, Some(at), volume * layer.gain, pitch);
+            .play_on(mod_api::SoundSource::Players.index(), &layer.event, Some(at), volume * layer.gain, pitch);
     }
 }

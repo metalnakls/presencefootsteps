@@ -4,7 +4,10 @@ An independent native Horizon sound enhancement based on the official native-mod
 
 The mod uses Horizon's native SDK 0.2 and is pinned to the build in `horizon-mod.toml`. The native mixins use the local player's movement emission and the client-level sound path for remote footsteps.
 
-The local resource pack must be at `resourcepacks/Presence Footsteps Local Assets.zip` in the game profile and selected as an active resource pack. This source bundle does not contain that pack and is not a distributable copy of Presence Footsteps. Its sound events were checked against the user's pack (71 selected acoustic names present).
+Enable the private Presence Footsteps audio resource pack in the game profile.
+Horizon reads the selected block map and acoustic files at startup and on reload.
+The pack filename is unrestricted. A missing pack leaves vanilla footsteps intact.
+See the [system guide](SYSTEM.md) for the integration and checks.
 
 The mod uses the exact block state for local steps, selects the first two walk acoustic events per mapped material, and plays up to four material layers. Rain adds a wet layer for grass and leaves. Remote steps use their received vanilla sound event. The mod applies the original global and wet volume multipliers, 70% and 35% of the step's volume. Full weighted random choices, footwear, run and landing cues, foliage intersections, entity-specific cues, extra config controls, and network forwarding are outside the scope of this port.
 

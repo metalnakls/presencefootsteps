@@ -2,46 +2,32 @@
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
-    fs::File,
-    path::Path,
-    sync::OnceLock,
+    sync::RwLock,
 };
 
 use serde_json::Value;
-use zip::ZipArchive;
 
 thread_local! { static LOCAL_STATE: Cell<Option<u32>> = const { Cell::new(None) }; }
-static MATERIALS: OnceLock<Result<Materials, String>> = OnceLock::new();
+static MATERIALS: RwLock<Option<Materials>> = RwLock::new(None);
 
-struct Materials {
+pub(super) struct Materials {
     blocks: HashMap<String, Vec<String>>,
     acoustic: HashMap<String, Vec<String>>,
 }
 
-/// Read the user's private audio resource pack. Neither its sounds nor its
-/// mapping data are embedded in this native source bundle.
-pub fn load_pack(instance_dir: &Path) -> Result<(), &str> {
-    MATERIALS
-        .get_or_init(|| {
-            Materials::read(&instance_dir.join("resourcepacks/Presence Footsteps Local Assets.zip"))
-        })
-        .as_ref()
-        .map(|_| ())
-        .map_err(|_| "local footsteps pack unavailable")
+pub(super) fn publish(next: Option<Materials>) {
+    *MATERIALS.write().unwrap_or_else(|e| e.into_inner()) = next;
+}
+
+pub fn pack_loaded() -> bool {
+    MATERIALS.read().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
 impl Materials {
-    fn read(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|e| e.to_string())?;
-        let mut pack = ZipArchive::new(file).map_err(|e| e.to_string())?;
-        let blocks: Value = {
-            let mut file = pack
-                .by_name("assets/presencefootsteps/config/blockmap.json")
-                .map_err(|e| e.to_string())?;
-            serde_json::from_reader(&mut file).map_err(|e| e.to_string())?
-        };
+    pub(super) fn read(get: impl Fn(&str) -> Option<Value>) -> Option<Self> {
+        let blocks = get("blockmap")?;
         let mut block_map: HashMap<String, Vec<String>> = HashMap::new();
-        for (block, materials) in blocks.as_object().ok_or("invalid blockmap")? {
+        for (block, materials) in blocks.as_object()? {
             if !block.starts_with("minecraft:") || block.contains(['[', '.']) {
                 continue;
             }
@@ -59,11 +45,7 @@ impl Materials {
             .flat_map(|list| list.iter().cloned())
             .collect();
         for category in categories {
-            let name = format!("assets/presencefootsteps/config/acoustics/{category}.json");
-            let Ok(mut file) = pack.by_name(&name) else {
-                continue;
-            };
-            let Ok(data) = serde_json::from_reader::<_, Value>(&mut file) else {
+            let Some(data) = get(&format!("acoustics/{category}")) else {
                 continue;
             };
             let mut events = Vec::new();
@@ -75,7 +57,7 @@ impl Materials {
                 acoustic.insert(category, events);
             }
         }
-        Ok(Self {
+        (!acoustic.is_empty()).then_some(Self {
             blocks: block_map,
             acoustic,
         })
@@ -187,7 +169,8 @@ pub fn layers(event: &str, raining: bool) -> [Option<Layer>; 2] {
 /// The exact block of the local player's step; remote steps fall back to
 /// the registered vanilla step event in `layers`.
 pub fn local_layers(block: &str, raining: bool) -> Vec<OwnedLayer> {
-    if let Some(Ok(materials)) = MATERIALS.get()
+    let loaded = MATERIALS.read().unwrap_or_else(|e| e.into_inner());
+    if let Some(materials) = loaded.as_ref()
         && let Some(categories) = materials.blocks.get(block)
     {
         let mut layers = Vec::new();
@@ -258,6 +241,25 @@ mod tests {
             local_layers("minecraft:oak_planks", false)[0].event,
             "presencefootsteps:pf_presence.wood.wood_walk"
         );
+    }
+
+    #[test]
+    fn only_selected_and_readable_acoustics_supply_layers() {
+        let map = serde_json::json!({"minecraft:stone":"stone", "minecraft:sand":"missing"});
+        let materials = Materials::read(|id| match id {
+            "blockmap" => Some(map.clone()),
+            "acoustics/stone" => Some(serde_json::json!({
+                "walk": [{"name": "pf_presence.stone.step"}, {"name": "minecraft:block.stone.step"}]
+            })),
+            _ => None,
+        }).unwrap();
+        assert_eq!(materials.blocks["minecraft:stone"], ["stone"]);
+        assert_eq!(materials.acoustic["stone"], [
+            "presencefootsteps:pf_presence.stone.step", "minecraft:block.stone.step"
+        ]);
+        assert!(!materials.acoustic.contains_key("missing"));
+        assert!(Materials::read(|_| None).is_none());
+        assert!(Materials::read(|_| Some(map.clone())).is_none());
     }
 
     #[test]
