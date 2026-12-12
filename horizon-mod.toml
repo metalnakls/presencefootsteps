@@ -1,0 +1,45 @@
+id = "footstep_layers"
+name = "Presence Footsteps Local Assets"
+version = "0.1.0"
+description = "Layers locally available Presence Footsteps sounds over Horizon's footsteps."
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "590d65757b5a3557ffdaef7e72c09a03838b3709"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[[native.mixin]]
+id = "local_step_material"
+target = "horizon_client::game::native_block_sounds::Game<'_>::own_sound_type"
+kind = "HEAD"
+helper = "src/mixins/local_material.rs"
+bindings = [
+    { name = "state", ty = "horizon_world::registry::BlockStateId", value = "state" },
+    { name = "cause", ty = "mod_api::BlockSoundCause", value = "cause" },
+]
+
+[[native.mixin]]
+id = "local_step"
+target = "horizon_client::game::level_sounds::Game<'_>::play_client_player_sound"
+kind = "HEAD"
+helper = "src/mixins/local_step.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "volume", ty = "f32", value = "volume" },
+    { name = "pitch", ty = "f32", value = "pitch" },
+]
+
+[[native.mixin]]
+id = "remote_step"
+target = "horizon_client::game::level_sounds::Game<'_>::play_client_level_sound"
+kind = "HEAD"
+helper = "src/mixins/remote_step.rs"
+bindings = [
+    { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+    { name = "sound", ty = "&LevelSound<'_>", value = "&sound" },
+    { name = "seed", ty = "i64", value = "seed" },
+]
