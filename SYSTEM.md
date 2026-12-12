@@ -13,3 +13,7 @@ leave vanilla footsteps intact.
 Run `cargo test --lib --locked` with the pinned SDK at `.horizon/sdk/api`.
 Build the native set to check the three game-side helpers. Compare walking
 on grass in rain, stone and wood with and without the selected audio pack.
+
+## In-game settings
+
+Options → Mods controls the extra layer volume and wet percentage. Compare grass in rain before and after restart with a local sound pack. Vanilla footsteps stay unchanged.

@@ -145,7 +145,7 @@ pub fn layers(event: &str, raining: bool) -> [Option<Layer>; 2] {
     // wet layer to grass/foliage; foliage itself stays at 100% of global.
     let normal = Some(Layer {
         event: sound,
-        gain: 0.7,
+        gain: gain(false),
     });
     let wet = if raining
         && matches!(
@@ -158,7 +158,7 @@ pub fn layers(event: &str, raining: bool) -> [Option<Layer>; 2] {
         ) {
         Some(Layer {
             event: "presencefootsteps:pf_presence.water.water_through",
-            gain: 0.35,
+            gain: gain(true),
         })
     } else {
         None
@@ -179,7 +179,7 @@ pub fn local_layers(block: &str, raining: bool) -> Vec<OwnedLayer> {
                 for event in events {
                     layers.push(OwnedLayer {
                         event: event.clone(),
-                        gain: 0.7,
+                        gain: gain(false),
                     });
                     if layers.len() >= 4 {
                         break;
@@ -193,7 +193,7 @@ pub fn local_layers(block: &str, raining: bool) -> Vec<OwnedLayer> {
         if raining && (block.contains("grass") || block.contains("leaves")) {
             layers.push(OwnedLayer {
                 event: "presencefootsteps:pf_presence.water.water_through".into(),
-                gain: 0.35,
+                gain: gain(true),
             });
         }
         return layers;
@@ -282,4 +282,13 @@ mod tests {
             ]
         );
     }
+}
+
+use std::sync::atomic::{AtomicU32, Ordering};
+pub(crate) static VOLUME: AtomicU32 = AtomicU32::new(70);
+pub(crate) static WET: AtomicU32 = AtomicU32::new(50);
+
+fn gain(wet: bool) -> f32 {
+    let dry = VOLUME.load(Ordering::Relaxed) as f32 / 100.;
+    if wet { dry * (WET.load(Ordering::Relaxed) as f32 / 100.) } else { dry }
 }
